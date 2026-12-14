@@ -316,6 +316,93 @@ it('deduplicates request logs when the same batch is synced more than once', fun
     expect(PanelRequestLog::where('tenant_id', $tenant->id)->value('tenant_log_id'))->toBe($logId);
 });
 
+function makeLogSyncTenant(): array
+{
+    config()->set('gupa-panel.tenant_driver', 'sqlite');
+
+    $tenant = BaleList::create([
+        'organization_id' => (string) Str::uuid(),
+        'name' => 'Tenant Log Sync Fixture',
+        'slug' => 'tenant-log-sync-'.Str::random(6),
+        'database_host' => 'localhost',
+        'database_name' => ':memory:',
+        'database_username' => 'root',
+        'database_password' => 'secret',
+        'is_active' => true,
+    ]);
+
+    $conn = 'bale_'.str_replace('-', '_', $tenant->id);
+
+    Config::set("database.connections.{$conn}", [
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+        'prefix' => '',
+    ]);
+
+    Schema::connection($conn)->create('gupa_logs', function ($table) {
+        $table->string('id')->primary();
+        $table->string('ip', 45);
+        $table->json('metadata')->nullable();
+        $table->timestamp('created_at')->nullable();
+    });
+
+    return [$tenant, $conn];
+}
+
+it('continues syncing from the last synced log instead of rescanning the history', function () {
+    config()->set('gupa-panel.log_sync_batch', 2);
+
+    [$tenant, $conn] = makeLogSyncTenant();
+
+    foreach (range(1, 5) as $i) {
+        DB::connection($conn)->table('gupa_logs')->insert([
+            'id' => (string) Str::uuid(),
+            'ip' => "10.0.1.{$i}",
+            'metadata' => json_encode([]),
+            'created_at' => now()->subMinutes(10)->addMinutes($i),
+        ]);
+    }
+
+    $service = new GupaSyncService;
+    $count = fn () => PanelRequestLog::where('tenant_id', $tenant->id)->count();
+
+    $service->syncLogsFromTenant($tenant->id);
+    expect($count())->toBe(2);
+
+    $service->syncLogsFromTenant($tenant->id);
+    expect($count())->toBe(4);
+
+    $service->syncLogsFromTenant($tenant->id);
+    expect($count())->toBe(5);
+
+    $service->syncLogsFromTenant($tenant->id);
+    expect($count())->toBe(5);
+});
+
+it('syncs logs that share the same created_at timestamp', function () {
+    config()->set('gupa-panel.log_sync_batch', 1);
+
+    [$tenant, $conn] = makeLogSyncTenant();
+    $createdAt = now()->subMinute();
+
+    foreach (range(1, 3) as $i) {
+        DB::connection($conn)->table('gupa_logs')->insert([
+            'id' => (string) Str::uuid(),
+            'ip' => "10.0.2.{$i}",
+            'metadata' => json_encode([]),
+            'created_at' => $createdAt,
+        ]);
+    }
+
+    $service = new GupaSyncService;
+
+    foreach (range(1, 4) as $i) {
+        $service->syncLogsFromTenant($tenant->id);
+    }
+
+    expect(PanelRequestLog::where('tenant_id', $tenant->id)->count())->toBe(3);
+});
+
 it('identifies duplicate tenant log constraint violations', function () {
     $service = new class extends GupaSyncService
     {

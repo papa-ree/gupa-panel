@@ -105,33 +105,57 @@ class GupaSyncService
             return;
         }
 
-        $syncedIds = PanelRequestLog::where('tenant_id', $tenantId)
-            ->pluck('tenant_log_id');
+        $lastSyncedId = PanelRequestLog::where('tenant_id', $tenantId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('tenant_log_id')
+            ->value('tenant_log_id');
+
+        // Resolve the cursor on the tenant connection so no timestamp or
+        // collation crosses between the two connections.
+        $cursor = $lastSyncedId
+            ? DB::connection($connectionName)
+                ->table('gupa_logs')
+                ->where('id', $lastSyncedId)
+                ->first(['id', 'created_at'])
+            : null;
 
         $query = DB::connection($connectionName)
             ->table('gupa_logs')
-            ->orderBy('created_at', 'asc');
+            ->orderBy('created_at')
+            ->orderBy('id');
 
-        if ($syncedIds->isNotEmpty()) {
-            $query->whereNotIn('id', $syncedIds);
+        if ($cursor) {
+            // shortcut: uuid tie-break assumes the same collation on both connections (utf8mb4_unicode_ci)
+            $query->where(function ($q) use ($cursor) {
+                $q->where('created_at', '>', $cursor->created_at)
+                    ->orWhere(function ($q) use ($cursor) {
+                        $q->where('created_at', $cursor->created_at)
+                            ->where('id', '>', $cursor->id);
+                    });
+            });
         }
 
         $tenantLogs = $query
             ->limit((int) config('gupa-panel.log_sync_batch', 1000))
             ->get();
 
-        $synced = 0;
+        // Bounded lookup instead of a whereNotIn over the tenant's whole history.
+        $existing = [];
+
+        foreach ($tenantLogs->pluck('id')->chunk(500) as $ids) {
+            foreach (PanelRequestLog::where('tenant_id', $tenantId)
+                ->whereIn('tenant_log_id', $ids->values()->all())
+                ->pluck('tenant_log_id') as $id) {
+                $existing[$id] = true;
+            }
+        }
 
         foreach ($tenantLogs as $log) {
+            if (isset($existing[$log->id])) {
+                continue;
+            }
+
             try {
-                $exists = PanelRequestLog::where('tenant_id', $tenantId)
-                    ->where('tenant_log_id', $log->id)
-                    ->exists();
-
-                if ($exists) {
-                    continue;
-                }
-
                 PanelRequestLog::create([
                     'tenant_id' => $tenantId,
                     'tenant_log_id' => $log->id,
@@ -140,7 +164,6 @@ class GupaSyncService
                     'created_at' => $log->created_at,
                     'updated_at' => $log->updated_at ?? $log->created_at,
                 ]);
-                $synced++;
             } catch (QueryException $e) {
                 if ($this->isDuplicateLogEntry($e)) {
                     continue;
