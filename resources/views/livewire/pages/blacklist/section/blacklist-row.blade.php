@@ -24,8 +24,8 @@
 
     {{-- Actions --}}
     <td class="px-4 py-3.5 whitespace-nowrap w-px">
-        <livewire:core.shared-components.item-actions :editUrl="route('gupa-panel.blacklist.edit', $record->id)"
-            :deleteId="$record->id" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus blacklist ini?') }}"
+        <livewire:core.shared-components.item-actions :editUrl="auth()->user()->can('gupa-panel.blacklist.create') ? route('gupa-panel.blacklist.edit', $record->id) : null"
+            :deleteId="auth()->user()->can('gupa-panel.blacklist.delete') ? $record->id : null" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus blacklist ini?') }}"
             wire:key="item-actions-{{ $record->id }}" />
     </td>
 

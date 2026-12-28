@@ -1,10 +1,20 @@
 <?php
 
+use App\Models\User;
 use Bale\GupaPanel\Livewire\Pages\Blacklist;
 use Bale\GupaPanel\Livewire\Pages\Whitelist;
 use Bale\GupaPanel\Models\PanelBlacklist;
 use Bale\GupaPanel\Models\PanelWhitelist;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+
+beforeEach(function () {
+    foreach (['gupa-panel.blacklist.create', 'gupa-panel.whitelist.create'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    $this->actingAs(User::factory()->create()->givePermissionTo('gupa-panel.blacklist.create', 'gupa-panel.whitelist.create'));
+});
 
 it('rejects creating a whitelist entry with an existing ip', function () {
     PanelWhitelist::create(['ip' => '10.0.0.1', 'reason' => 'existing']);

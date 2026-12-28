@@ -15,8 +15,12 @@
 
     @if(count($candidates) > 0)
         <div class="mb-4 flex gap-2">
+            @can('gupa-panel.false-positive.whitelist')
             <x-core::button wire:click="whitelistSelected" variant="success" :disabled="empty($selected)" :label="__('Whitelist & Unblock Selected')" />
+            @endcan
+            @can('gupa-panel.blocked-ip.unblock')
             <x-core::button wire:click="unblockOnly" variant="primary" :disabled="empty($selected)" :label="__('Unblock Only')" />
+            @endcan
         </div>
     @endif
 

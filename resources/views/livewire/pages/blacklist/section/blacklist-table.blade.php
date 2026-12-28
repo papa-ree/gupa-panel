@@ -2,6 +2,7 @@
     <livewire:core-shared-components::data-table
         model="Bale\GupaPanel\Models\PanelBlacklist"
         rowView="gupa-panel::livewire.pages.blacklist.section.blacklist-row"
+        deletePermission="gupa-panel.blacklist.delete"
         cardView="gupa-panel::livewire.pages.blacklist.section.blacklist-card"
         :columns="[
             ['key' => 'ip', 'label' => __('IP Address'), 'sortable' => true],

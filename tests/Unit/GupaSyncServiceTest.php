@@ -624,6 +624,26 @@ it('does not wipe tenant whitelists when the panel table is empty', function () 
     expect(DB::connection($conn)->table('gupa_whitelists')->where('ip', '10.0.0.98')->exists())->toBeTrue();
 });
 
+it('removes the last tenant row once the panel list has been emptied', function () {
+    config()->set('gupa-panel.sync_whitelists', false);
+    config()->set('gupa-panel.sync_blacklists', true);
+    config()->set('gupa-panel.sync_blocked_ips', false);
+
+    $tenant = makeSyncTenant();
+    $conn = createTenantSyncTables($tenant);
+    $service = new GupaSyncService;
+    expect($service->getLastSyncTime())->toBeNull();
+
+    PanelBlacklist::create(['ip' => '10.0.0.5', 'reason' => 'last one']);
+    $service->syncMasterDataToTenant($tenant->id);
+    expect($service->getLastSyncTime())->not->toBeNull();
+    expect(DB::connection($conn)->table('gupa_blacklists')->count())->toBe(1);
+
+    PanelBlacklist::where('ip', '10.0.0.5')->delete();
+    $service->syncMasterDataToTenant($tenant->id);
+    expect(DB::connection($conn)->table('gupa_blacklists')->count())->toBe(0);
+});
+
 it('keeps tenant blocked ips when absent from the panel', function () {
     config()->set('gupa-panel.sync_whitelists', false);
     config()->set('gupa-panel.sync_blacklists', false);

@@ -9,8 +9,8 @@
             <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ $record->created_at }}</p>
         </div>
         <div class="shrink-0">
-            <livewire:core.shared-components.item-actions :editUrl="route('gupa-panel.blacklist.edit', $record->id)"
-                :deleteId="$record->id" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus blacklist ini?') }}"
+            <livewire:core.shared-components.item-actions :editUrl="auth()->user()->can('gupa-panel.blacklist.create') ? route('gupa-panel.blacklist.edit', $record->id) : null"
+                :deleteId="auth()->user()->can('gupa-panel.blacklist.delete') ? $record->id : null" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus blacklist ini?') }}"
                 wire:key="item-actions-card-{{ $record->id }}" />
         </div>
     </div>

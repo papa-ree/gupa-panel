@@ -9,8 +9,8 @@
             <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ $record->created_at }}</p>
         </div>
         <div class="shrink-0">
-            <livewire:core.shared-components.item-actions :editUrl="route('gupa-panel.whitelist.edit', $record->id)"
-                :deleteId="$record->id" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus whitelist ini?') }}"
+            <livewire:core.shared-components.item-actions :editUrl="auth()->user()->can('gupa-panel.whitelist.create') ? route('gupa-panel.whitelist.edit', $record->id) : null"
+                :deleteId="auth()->user()->can('gupa-panel.whitelist.delete') ? $record->id : null" :navigate="false" confirmMessage="{{ __('Yakin ingin menghapus whitelist ini?') }}"
                 wire:key="item-actions-card-{{ $record->id }}" />
         </div>
     </div>

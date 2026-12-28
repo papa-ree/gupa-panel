@@ -17,14 +17,16 @@
             <p class="mt-1 font-mono text-xs text-gray-500 dark:text-gray-400 break-all line-clamp-2">{{ $record->user_agent_pattern }}</p>
         </div>
         <div class="shrink-0 flex items-center gap-1">
+            @can('gupa-panel.whitelist.create')
             <button type="button" wire:click="$dispatch('addToWhitelist', { id: '{{ $record->id }}' })"
                 wire:confirm="{{ __('Tambahkan semua IP dari crawler ini ke whitelist?') }}"
                 title="{{ __('Add to whitelist') }}"
                 class="inline-flex items-center justify-center w-8 h-8 rounded-md text-gray-400 hover:text-green-600 hover:bg-green-50 dark:hover:text-green-400 dark:hover:bg-green-900/20 transition-colors duration-150">
                 <x-lucide-plus class="w-4 h-4" />
             </button>
-            <livewire:core.shared-components.item-actions :editUrl="route('gupa-panel.known-crawler.edit', $record->id)"
-                :deleteId="$record->id" :navigate="false"
+            @endcan
+            <livewire:core.shared-components.item-actions :editUrl="auth()->user()->can('gupa-panel.known-crawler.update') ? route('gupa-panel.known-crawler.edit', $record->id) : null"
+                :deleteId="auth()->user()->can('gupa-panel.known-crawler.delete') ? $record->id : null" :navigate="false"
                 confirmMessage="{{ __('Yakin ingin menghapus known crawler ini?') }}"
                 wire:key="item-actions-card-{{ $record->id }}" />
         </div>

@@ -2,7 +2,6 @@
 
 namespace Bale\GupaPanel\Livewire\Pages\KnownCrawler\Section;
 
-use Bale\Core\Traits\HasDeleteOption;
 use Bale\GupaPanel\Models\KnownCrawler;
 use Bale\GupaPanel\Models\PanelWhitelist;
 use Livewire\Attributes\On;
@@ -10,13 +9,11 @@ use Livewire\Component;
 
 class KnownCrawlerTable extends Component
 {
-    use HasDeleteOption;
-
-    protected string $modelClass = KnownCrawler::class;
-
     #[On('addToWhitelist')]
     public function addToWhitelist(string $id): void
     {
+        $this->authorize('gupa-panel.whitelist.create');
+
         $crawler = KnownCrawler::findOrFail($id);
         $ranges = $crawler->verified_ip_ranges;
 

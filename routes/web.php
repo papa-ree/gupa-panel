@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth'])->prefix(config('gupa-panel.route_prefix', 'gupa-panel'))->as('gupa-panel.')->group(function () {
 
-    Route::get('/overview', Overview::class)->name('overview');
+    Route::get('/overview', Overview::class)->middleware('permission:gupa-panel.overview')->name('overview');
 
     Route::middleware(['permission:gupa-panel.blacklist.read'])->group(function () {
         Route::get('/blacklist', Blacklist\Index::class)->name('blacklist');

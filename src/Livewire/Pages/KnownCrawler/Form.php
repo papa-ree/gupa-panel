@@ -4,11 +4,13 @@ namespace Bale\GupaPanel\Livewire\Pages\KnownCrawler;
 
 use Bale\GupaPanel\Models\KnownCrawler;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('core::layouts.app')]
 class Form extends Component
 {
+    #[Locked]
     public ?string $crawlerId = null;
 
     public string $name = '';
@@ -32,6 +34,8 @@ class Form extends Component
 
     public function mount(?string $id = null): void
     {
+        $this->authorize($id ? 'gupa-panel.known-crawler.update' : 'gupa-panel.known-crawler.create');
+
         if ($id) {
             $this->crawlerId = $id;
             $crawler = KnownCrawler::findOrFail($id);
@@ -58,6 +62,8 @@ class Form extends Component
 
     public function save(): void
     {
+        $this->authorize($this->crawlerId ? 'gupa-panel.known-crawler.update' : 'gupa-panel.known-crawler.create');
+
         $this->validate();
 
         $verifiedRanges = array_filter($this->verified_ip_ranges, fn ($v) => $v !== '');

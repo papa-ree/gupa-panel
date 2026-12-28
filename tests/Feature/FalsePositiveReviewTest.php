@@ -1,10 +1,20 @@
 <?php
 
+use App\Models\User;
 use Bale\GupaPanel\Livewire\Pages\FalsePositiveReview;
 use Bale\GupaPanel\Models\PanelBlacklist;
 use Bale\GupaPanel\Models\PanelBlockedIp;
 use Bale\GupaPanel\Models\PanelWhitelist;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+
+beforeEach(function () {
+    foreach (['gupa-panel.false-positive.whitelist', 'gupa-panel.blocked-ip.unblock'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    $this->actingAs(User::factory()->create()->givePermissionTo('gupa-panel.false-positive.whitelist', 'gupa-panel.blocked-ip.unblock'));
+});
 
 it('whitelists a selected false positive and unblocks the ip', function () {
     $blocked = PanelBlockedIp::create([

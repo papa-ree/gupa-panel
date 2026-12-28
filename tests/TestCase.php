@@ -141,12 +141,3 @@ class TestCase extends Orchestra
         });
     }
 }
-
-class DisabledGupaPanelTestCase extends TestCase
-{
-    protected function defineEnvironment($app): void
-    {
-        parent::defineEnvironment($app);
-        $app['config']->set('gupa-panel.enabled', false);
-    }
-}

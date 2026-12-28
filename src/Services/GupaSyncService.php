@@ -11,6 +11,7 @@ use Bale\GupaPanel\Models\PanelRequestLog;
 use Bale\GupaPanel\Models\PanelWhitelist;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -84,6 +85,8 @@ class GupaSyncService
                 'ip'
             );
         }
+
+        Cache::forever('gupa-panel:last-sync', now()->toIso8601String());
     }
 
     public function syncLogsFromTenant(string $tenantId): void
@@ -272,16 +275,19 @@ class GupaSyncService
     ): void {
         $masterRecords = $masterModelClass::all();
 
+        // MySQL membandingkan IP tanpa membedakan huruf besar kecil (IPv6).
+        $tenantRows = DB::connection($connectionName)
+            ->table($tenantTable)
+            ->get()
+            ->keyBy(fn ($row) => strtolower($row->$uniqueKey));
+
         $masterKeys = [];
 
         foreach ($masterRecords as $masterRecord) {
             $key = $masterRecord->$uniqueKey;
             $masterKeys[$key] = true;
 
-            $tenantRow = DB::connection($connectionName)
-                ->table($tenantTable)
-                ->where($uniqueKey, $key)
-                ->first();
+            $tenantRow = $tenantRows->get(strtolower($key));
 
             if (! $tenantRow) {
                 DB::connection($connectionName)
@@ -313,12 +319,20 @@ class GupaSyncService
             }
         }
 
-        if ($masterKeys !== []) {
-            DB::connection($connectionName)
-                ->table($tenantTable)
-                ->whereNotIn($uniqueKey, array_keys($masterKeys))
-                ->delete();
+        // Panel kosong hanya menghapus isi tenant bila daftarnya pernah disinkronkan
+        // dari panel, supaya panel yang belum diisi tidak menghapus daftar milik tenant.
+        $syncedFlag = "gupa-panel:synced:{$connectionName}:{$tenantTable}";
+
+        if ($masterKeys === [] && ! Cache::has($syncedFlag)) {
+            return;
         }
+
+        DB::connection($connectionName)
+            ->table($tenantTable)
+            ->whereNotIn($uniqueKey, array_keys($masterKeys))
+            ->delete();
+
+        $masterKeys === [] ? Cache::forget($syncedFlag) : Cache::forever($syncedFlag, true);
     }
 
     protected function syncBlockedIpsBidirectional(string $connectionName): void
@@ -330,6 +344,7 @@ class GupaSyncService
             ->get();
 
         $tenantKeys = [];
+        $masterIps = PanelBlockedIp::pluck('ip')->flip()->all();
 
         foreach ($tenantRecords as $record) {
             if ($this->isExpiredBlockedIp($record)) {
@@ -343,9 +358,9 @@ class GupaSyncService
 
             $tenantKeys[$record->ip] = true;
 
-            $masterRecord = PanelBlockedIp::where('ip', $record->ip)->first();
+            if (! isset($masterIps[$record->ip])) {
+                $masterIps[$record->ip] = true;
 
-            if (! $masterRecord) {
                 PanelBlockedIp::create([
                     'ip' => $record->ip,
                     'reason' => $record->reason ?? 'synced from tenant',
@@ -528,6 +543,6 @@ class GupaSyncService
 
     public function getLastSyncTime(): ?string
     {
-        return null;
+        return Cache::get('gupa-panel:last-sync');
     }
 }

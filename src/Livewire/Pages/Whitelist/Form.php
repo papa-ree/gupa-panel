@@ -6,11 +6,13 @@ use Bale\GupaPanel\Models\PanelBlacklist;
 use Bale\GupaPanel\Models\PanelWhitelist;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('core::layouts.app')]
 class Form extends Component
 {
+    #[Locked]
     public ?string $whitelistId = null;
 
     public string $ip = '';
@@ -32,6 +34,8 @@ class Form extends Component
 
     public function mount(?string $id = null): void
     {
+        $this->authorize('gupa-panel.whitelist.create');
+
         if ($id) {
             $this->whitelistId = $id;
             $whitelist = PanelWhitelist::findOrFail($id);
@@ -42,6 +46,8 @@ class Form extends Component
 
     public function save(): void
     {
+        $this->authorize('gupa-panel.whitelist.create');
+
         $this->validate();
 
         PanelBlacklist::where('ip', $this->ip)->delete();

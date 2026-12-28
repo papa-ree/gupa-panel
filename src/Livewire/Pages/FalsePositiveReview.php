@@ -38,11 +38,15 @@ class FalsePositiveReview extends Component
 
     public function whitelistSelected(): void
     {
+        $this->authorize('gupa-panel.false-positive.whitelist');
+
         $this->unblockSelected(whitelist: true);
     }
 
     public function unblockOnly(): void
     {
+        $this->authorize('gupa-panel.blocked-ip.unblock');
+
         $this->unblockSelected(whitelist: false);
     }
 
